@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>NBA Live 96 Roster Builder</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">SEGA GENESIS · ROSTER PROJECT</div>
+      <h1>NBA Live 96 <span>Roster Builder</span></h1>
+    </div>
+    <div class="top-actions">
+      <label class="button primary file-button">Load original CSV
+        <input id="csvFile" type="file" accept=".csv,text/csv">
+      </label>
+      <button id="exportCsv" class="button" disabled>Export CSV</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="notice">
+      <strong>Important:</strong> Team assignments are kept separately from the 86-column player CSV.
+      This version does not alter the ROM or automatically scrape RealGM/NBA2KRating pages.
+    </section>
+
+    <section class="status-grid">
+      <article class="stat-card"><span>Player records</span><strong id="playerCount">0</strong></article>
+      <article class="stat-card"><span>Assigned players</span><strong id="assignedCount">0</strong></article>
+      <article class="stat-card"><span>Unassigned players</span><strong id="unassignedCount">0</strong></article>
+      <article class="stat-card"><span>CSV columns</span><strong id="columnCount">0</strong></article>
+    </section>
+
+    <nav class="tabs" aria-label="Roster builder sections">
+      <button class="tab active" data-tab="teams">Team Manager</button>
+      <button class="tab" data-tab="players">Player Manager</button>
+      <button class="tab" data-tab="sources">Sources & Help</button>
+    </nav>
+
+    <section id="tab-teams" class="tab-panel active">
+      <div class="panel-heading">
+        <div>
+          <h2>Team Manager</h2>
+          <p>Choose a historical team, review its assigned players, and add or remove players.</p>
+        </div>
+        <span class="tag">27 initial teams</span>
+      </div>
+      <div class="two-column">
+        <div class="card">
+          <label for="teamSelect">Team</label>
+          <select id="teamSelect" disabled>
+            <option value="">Load a CSV first</option>
+          </select>
+          <div class="team-summary">
+            <div><span>Players assigned</span><strong id="teamPlayerCount">0</strong></div>
+            <div><span>Team slots</span><strong>Manual</strong></div>
+          </div>
+          <label for="teamSearch">Search this team's players</label>
+          <input id="teamSearch" type="search" placeholder="Search name..." disabled>
+          <div id="teamRoster" class="roster-list empty-state">Load your original CSV to begin.</div>
+        </div>
+        <div class="card">
+          <h3>Assign a player to this team</h3>
+          <p class="muted">Select a player from the complete CSV database. This assignment is saved separately from the CSV.</p>
+          <label for="assignSearch">Find player</label>
+          <input id="assignSearch" type="search" placeholder="Type a player name..." disabled>
+          <label for="assignPlayer">Matching players</label>
+          <select id="assignPlayer" size="7" disabled></select>
+          <button id="assignButton" class="button primary full" disabled>Assign selected player</button>
+          <p class="small muted">A player can be assigned to only one team at a time. Reassigning a player moves them from their previous team.</p>
+        </div>
+      </div>
+      <div class="card export-row">
+        <div><h3>Team assignment backup</h3><p class="muted">Download or reload the separate team mapping file. It does not add columns to your original CSV.</p></div>
+        <div class="button-row">
+          <button id="exportAssignments" class="button" disabled>Download assignments JSON</button>
+          <label class="button file-button">Load assignments JSON<input id="assignmentFile" type="file" accept=".json,application/json"></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-players" class="tab-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Player Manager</h2>
+          <p>Select any original record, then edit its player information, abilities, and statistical totals.</p>
+        </div>
+        <span id="selectedTeamTag" class="tag">No player selected</span>
+      </div>
+      <div class="player-layout">
+        <aside class="card player-browser">
+          <label for="playerSearch">Search all player records</label>
+          <input id="playerSearch" type="search" placeholder="Player name..." disabled>
+          <div id="allPlayers" class="roster-list empty-state">Load a CSV to display players.</div>
+        </aside>
+        <section class="card editor-card">
+          <div id="editorEmpty" class="empty-editor">
+            <div class="empty-icon">◎</div>
+            <h3>No player selected</h3>
+            <p>Load your CSV and select a player from the list.</p>
+          </div>
+          <form id="playerForm" hidden>
+            <div class="editor-heading">
+              <div><div class="eyebrow">PLAYER RECORD <span id="recordNumber"></span></div><h2 id="editorPlayerTitle">Player</h2></div>
+              <button type="button" id="resetPlayer" class="button quiet">Undo this player's edits</button>
+            </div>
+            <div class="form-section">
+              <h3>Identity & physical information</h3>
+              <div class="field-grid">
+                <div><label for="firstName">First name</label><input id="firstName"></div>
+                <div><label for="lastName">Last name</label><input id="lastName"></div>
+                <div><label for="jersey">Jersey number</label><input id="jersey" inputmode="numeric"></div>
+                <div><label for="position">Position code</label><input id="position" inputmode="numeric"><small>Preserves the CSV's original numeric position code.</small></div>
+                <div><label for="height">Height (stored value)</label><input id="height" inputmode="numeric"></div>
+                <div><label for="weight">Weight (stored value)</label><input id="weight" inputmode="numeric"></div>
+                <div><label for="school">School code/value</label><input id="school"></div>
+                <div><label for="skinTone">Skin tone code</label><input id="skinTone" inputmode="numeric"></div>
+              </div>
+            </div>
+            <div class="form-section">
+              <h3>NBA Live 96 abilities</h3>
+              <div id="ratingsFields" class="field-grid"></div>
+            </div>
+            <div class="form-section">
+              <h3>Season statistics</h3>
+              <div id="statsFields" class="field-grid"></div>
+            </div>
+            <div class="form-section">
+              <h3>Research sources</h3>
+              <div class="field-grid">
+                <div class="wide"><label for="realgmUrl">RealGM player URL</label><input id="realgmUrl" type="url" placeholder="https://basketball.realgm.com/..."></div>
+                <div class="wide"><label for="ratingUrl">NBA2KRating player URL</label><input id="ratingUrl" type="url" placeholder="https://www.nba2krating.com/..."></div>
+              </div>
+              <div class="button-row source-buttons">
+                <button type="button" id="openRealgm" class="button">Open RealGM page</button>
+                <button type="button" id="openRating" class="button">Open NBA2KRating page</button>
+              </div>
+              <p class="small muted">These URLs are saved in this browser's project data, not in the original CSV. Open the pages and enter verified values above. Automatic extraction is not enabled in this version.</p>
+            </div>
+            <div class="save-bar">
+              <span id="saveMessage" class="muted small">Changes are held in this browser until exported.</span>
+              <button type="submit" class="button primary">Save player changes</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <section id="tab-sources" class="tab-panel">
+      <div class="panel-heading"><div><h2>Sources & Help</h2><p>How to use this version and what it deliberately preserves.</p></div></div>
+      <div class="card help-card">
+        <h3>Recommended workflow</h3>
+        <ol>
+          <li>Load <code>NBALIVE96OGROS.CSV</code>.</li>
+          <li>Open Team Manager and select a historical team.</li>
+          <li>Assign existing CSV player records to teams. The initial team mapping is intentionally blank because the CSV itself does not identify team membership.</li>
+          <li>Select a player and enter the modern player's name, RealGM URL, NBA2KRating URL, abilities, and statistical totals.</li>
+          <li>Save changes. Repeat player-by-player or team-by-team.</li>
+          <li>Export the updated CSV and separately download the team assignments JSON.</li>
+        </ol>
+        <h3>Data safety</h3>
+        <ul>
+          <li>The CSV's original 86 columns, headers, and column order are retained.</li>
+          <li>Unknown fields are not displayed for editing and are preserved unchanged.</li>
+          <li>The source CSV is never overwritten. Export creates a new file.</li>
+          <li>Browser autosave stores a working copy on this device. Export backups regularly.</li>
+          <li>Team assignments are separate metadata. They are not written into the 86-column CSV.</li>
+        </ul>
+        <h3>Important limitations</h3>
+        <ul>
+          <li>RealGM and NBA2KRating pages may block direct browser extraction. This version stores URLs and supports manual-assisted entry.</li>
+          <li>Position, height, weight, school, and skin-tone values are preserved as raw CSV values. Their encoding has not been fully decoded.</li>
+          <li>This tool does not compile a Genesis ROM or modify ROM roster pointer tables.</li>
+          <li>Do not assume the exported CSV alone changes team membership in the ROM editor. The separate team mapping will need to be reconciled with the ROM editor's roster assignment mechanism.</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>NBA Live 96 Roster Builder · Local browser editor · Always keep an untouched copy of your original CSV.</footer>
+  </main>
+  <script src="editor.js"></script>
+</body>
+</html>
