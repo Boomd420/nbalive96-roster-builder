@@ -47,6 +47,20 @@
   let sourceLinks = {};
   let currentFileName = "NBALIVE96OGROS.CSV";
   let dirty = false;
+  let brefPlayers = [];
+  let brefSelectedPlayer = null;
+  let brefSelectedSourceIndex = -1;
+  let brefLoadedSeason = null;
+  const BREF_CACHE_PREFIX = "nbalive96_bref_season_v1_";
+  const BREF_STAT_MAP = [
+    ["Games", "g", "Games"], ["Starts", "gs", "Games started"], ["Minutes", "mp", "Minutes"],
+    ["FieldGoals", "fg", "Field goals made"], ["FieldGoalAttempts", "fga", "Field goal attempts"],
+    ["ThreePointers", "fg3", "Three-pointers made"], ["ThreePointAttempts", "fg3a", "Three-point attempts"],
+    ["FreeThrows", "ft", "Free throws made"], ["reeThrowAttempts", "fta", "Free throw attempts"],
+    ["OffRebounds", "orb", "Offensive rebounds"], ["DefRebounds", "drb", "Defensive rebounds"],
+    ["Assists", "ast", "Assists"], ["Steals", "stl", "Steals"], ["TurnOvers", "tov", "Turnovers"],
+    ["Blocks", "blk", "Blocks"], ["Points", "pts", "Points"], ["Fouls", "pf", "Personal fouls"]
+  ];
 
   function parseCSV(text) {
     const result = [];
@@ -236,6 +250,152 @@
     updateStats();
   }
 
+  function seasonLabel(endYear) {
+    return (endYear - 1) + "–" + String(endYear).slice(-2);
+  }
+
+  function populateBrefSeasons() {
+    const select = $("brefSeason");
+    if (!select) return;
+    const currentEndYear = new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0);
+    const latest = Math.max(2027, currentEndYear);
+    const first = 1947;
+    select.innerHTML = "";
+    for (let year = latest; year >= first; year--) {
+      const option = document.createElement("option");
+      option.value = String(year);
+      option.textContent = seasonLabel(year) + (year === latest ? " (current season)" : "");
+      select.appendChild(option);
+    }
+    // Default to the most recently completed season, not the in-progress season.
+    select.value = String(latest - 1);
+  }
+
+  function brefWorkerBase() {
+    return $("brefWorkerUrl").value.trim().replace(/\/$/, "");
+  }
+
+  function setBrefStatus(message, isError = false) {
+    const el = $("brefStatus");
+    el.textContent = message;
+    el.classList.toggle("error-text", isError);
+  }
+
+  function normalizePlayerName(name) {
+    return String(name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[’‘]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+  }
+
+  function splitBrefName(fullName) {
+    const name = normalizePlayerName(fullName);
+    const parts = name.split(" ").filter(Boolean);
+    if (parts.length <= 1) return { first: name, last: "" };
+    const suffixes = ["Jr.", "Jr", "Sr.", "Sr", "II", "III", "IV", "V"];
+    let suffix = "";
+    if (suffixes.includes(parts[parts.length - 1])) suffix = parts.pop();
+    const last = parts.pop() || "";
+    return { first: parts.join(" "), last: [last, suffix].filter(Boolean).join(" ") };
+  }
+
+  async function loadBrefSeason() {
+    const base = brefWorkerBase();
+    const season = Number($("brefSeason").value);
+    if (selectedIndex < 0 || !rows[selectedIndex]) {
+      setBrefStatus("Select the outgoing CSV player from the player list before importing a replacement.", true);
+      return;
+    }
+    if (!base) {
+      setBrefStatus("Enter your deployed Cloudflare Worker URL first. See the included README for setup.", true);
+      return;
+    }
+    if (!/^https:\/\//i.test(base)) {
+      setBrefStatus("The Worker URL must begin with https://", true);
+      return;
+    }
+    const cacheKey = BREF_CACHE_PREFIX + season + "_" + base;
+    try {
+      let payload = null;
+      try { payload = JSON.parse(sessionStorage.getItem(cacheKey) || "null"); } catch (_) {}
+      if (!payload || !Array.isArray(payload.players)) {
+        setBrefStatus("Retrieving " + seasonLabel(season) + " season totals from Basketball-Reference…");
+        const response = await fetch(base + "/api/players?season=" + encodeURIComponent(season), { method: "GET" });
+        if (!response.ok) throw new Error("Data service returned HTTP " + response.status + ".");
+        payload = await response.json();
+        if (!payload || !Array.isArray(payload.players)) throw new Error(payload && payload.error ? payload.error : "The data service returned an unexpected response.");
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(payload)); } catch (_) {}
+      }
+      brefPlayers = payload.players;
+      brefLoadedSeason = season;
+      renderBrefMatches();
+      setBrefStatus("Loaded " + brefPlayers.length + " player season rows for " + seasonLabel(season) + ". Search for the incoming player below.");
+    } catch (err) {
+      setBrefStatus("Could not load Basketball-Reference data: " + err.message + " Check the Worker URL and deployment, then try again.", true);
+    }
+  }
+
+  function renderBrefMatches() {
+    const query = $("brefSearch").value.toLowerCase().trim();
+    const matches = brefPlayers.filter(p => String(p.player || "").toLowerCase().includes(query)).slice(0, 60);
+    const target = $("brefResults");
+    target.classList.toggle("empty-state", matches.length === 0);
+    if (!matches.length) {
+      target.innerHTML = brefPlayers.length ? "<p class='muted'>No matching players. Try another spelling.</p>" : "<p class='muted'>Load a season player list first.</p>";
+      return;
+    }
+    target.innerHTML = matches.map((p, i) => {
+      const key = String(p.playerId || p.player) + "|" + String(p.team || "");
+      const selected = brefSelectedPlayer && (String(brefSelectedPlayer.playerId || brefSelectedPlayer.player) + "|" + String(brefSelectedPlayer.team || "")) === key;
+      return `<button type="button" class="bref-result ${selected ? "selected" : ""}" data-bref-index="${brefPlayers.indexOf(p)}">
+        <span class="bref-result-name">${escapeHTML(p.player)}</span>
+        <span class="bref-result-meta">${escapeHTML(p.team || "Team unknown")} · ${escapeHTML(p.pos || "Position unknown")} · ${escapeHTML(p.g ?? "—")} G · ${escapeHTML(p.gs ?? "—")} GS · ${escapeHTML(p.pts ?? "—")} PTS</span>
+      </button>`;
+    }).join("");
+  }
+
+  function selectBrefPlayer(player) {
+    brefSelectedPlayer = player;
+    brefSelectedSourceIndex = selectedIndex;
+    const names = splitBrefName(player.player);
+    $("brefFirstName").value = names.first;
+    $("brefLastName").value = names.last;
+    $("brefSelectedSummary").textContent = player.player + " · " + (player.team || "Team unknown") + " · " + seasonLabel(brefLoadedSeason) + " regular season";
+    const preview = BREF_STAT_MAP.map(([base, key, label]) => {
+      const value = player.stats && player.stats[key] != null && player.stats[key] !== "" ? player.stats[key] : null;
+      return `<div class="bref-stat"><span>${escapeHTML(label)}</span><strong>${value == null ? "Not available" : escapeHTML(value)}</strong></div>`;
+    }).join("");
+    $("brefStatPreview").innerHTML = preview;
+    $("brefPreview").hidden = false;
+    renderBrefMatches();
+    setBrefStatus("Review the incoming player and season totals. Nothing has been changed yet.");
+  }
+
+  function applyBrefPlayer() {
+    if (selectedIndex < 0 || !rows[selectedIndex]) return setBrefStatus("Select an outgoing CSV player first.", true);
+    if (!brefSelectedPlayer) return setBrefStatus("Select an incoming Basketball-Reference player first.", true);
+    if (brefSelectedSourceIndex !== selectedIndex) return setBrefStatus("The selected CSV player changed. Select the incoming player again to confirm the replacement target.", true);
+    const incomingName = [$("brefFirstName").value.trim(), $("brefLastName").value.trim()].filter(Boolean).join(" ");
+    if (!incomingName) return setBrefStatus("Enter a first name or last name for the incoming player.", true);
+    const missing = [];
+    const row = rows[selectedIndex];
+    setField(row, "FirstName", $("brefFirstName").value.trim());
+    setField(row, "LastName", $("brefLastName").value.trim());
+    for (const [base, key, label] of BREF_STAT_MAP) {
+      const value = brefSelectedPlayer.stats && brefSelectedPlayer.stats[key];
+      if (value == null || value === "") { missing.push(label); continue; }
+      if (!/^\d+$/.test(String(value))) { missing.push(label + " (invalid source value)"); continue; }
+      setField(row, base, value);
+    }
+    delete sourceLinks[rowKey(selectedIndex)];
+    dirty = true;
+    saveLocal();
+    selectPlayer(selectedIndex);
+    setBrefStatus("Replaced the selected record with " + incomingName + ". Imported available " + seasonLabel(brefLoadedSeason) + " totals. " + (missing.length ? "Preserved existing values for: " + missing.join(", ") + "." : "All mapped statistics imported."));
+    $("brefPreview").hidden = true;
+    brefSelectedPlayer = null;
+    renderBrefMatches();
+    alert("Player replacement applied. Review the edited record and export a CSV backup when ready.");
+  }
+
   function exportBlob(filename, content, type) {
     const blob = new Blob([content], {type});
     const url = URL.createObjectURL(blob);
@@ -281,6 +441,12 @@
         headers = newHeaders;
         rows = newRows;
         originalRows = rows.map(r => [...r]);
+        brefPlayers = [];
+        brefSelectedPlayer = null;
+        brefSelectedSourceIndex = -1;
+        brefLoadedSeason = null;
+        $("brefPreview").hidden = true;
+        $("brefResults").textContent = "No Basketball-Reference player list loaded.";
         assignments = {};
         sourceLinks = {};
         currentFileName = file.name;
@@ -379,6 +545,44 @@
       window.open(url.href, "_blank", "noopener");
     } catch (_) { alert("Enter a valid http or https URL."); }
   }
+
+  populateBrefSeasons();
+  $("brefLoadSeason").addEventListener("click", loadBrefSeason);
+  $("brefSeason").addEventListener("change", () => {
+    brefPlayers = [];
+    brefSelectedPlayer = null;
+    brefSelectedSourceIndex = -1;
+    brefLoadedSeason = null;
+    $("brefPreview").hidden = true;
+    $("brefResults").textContent = "Load the selected season to search its players.";
+    setBrefStatus("Season changed. Load the new season's player list before selecting a replacement.");
+  });
+  $("brefSearch").addEventListener("input", renderBrefMatches);
+  $("brefResults").addEventListener("click", e => {
+    const button = e.target.closest("[data-bref-index]");
+    if (!button) return;
+    const player = brefPlayers[Number(button.dataset.brefIndex)];
+    if (player) selectBrefPlayer(player);
+  });
+  $("brefApply").addEventListener("click", applyBrefPlayer);
+  $("brefClearSelection").addEventListener("click", () => {
+    brefSelectedPlayer = null;
+    brefSelectedSourceIndex = -1;
+    $("brefPreview").hidden = true;
+    renderBrefMatches();
+    setBrefStatus("Incoming player selection cleared. The CSV has not been changed.");
+  });
+  $("brefWorkerUrl").addEventListener("change", () => {
+    try { localStorage.setItem("nbalive96_bref_worker_url", $("brefWorkerUrl").value.trim()); } catch (_) {}
+    brefPlayers = [];
+    brefSelectedPlayer = null;
+    brefSelectedSourceIndex = -1;
+    brefLoadedSeason = null;
+    $("brefPreview").hidden = true;
+    $("brefResults").textContent = "Load a season after confirming the data service URL.";
+    setBrefStatus("Data service URL changed. Load the season list again.");
+  });
+  try { $("brefWorkerUrl").value = localStorage.getItem("nbalive96_bref_worker_url") || ""; } catch (_) {}
 
   // Restore a previous local working session, if one exists.
   if (restoreLocal()) {
