@@ -19,3 +19,23 @@ label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px;color:#c8d5
 footer{border-top:1px solid var(--line);padding-top:18px;margin-top:22px;color:var(--muted);font-size:12px}
 @media(max-width:800px){.topbar{align-items:flex-start;flex-direction:column}.top-actions{width:100%}.top-actions>*{flex:1}.two-column,.player-layout{grid-template-columns:1fr}.player-browser{position:static}.field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.export-row{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel-heading{flex-direction:column}.field-grid{grid-template-columns:1fr}.save-bar{align-items:stretch;flex-direction:column}.editor-heading{align-items:flex-start;flex-direction:column}.button-row .button{flex:1}.top-actions{flex-direction:column}.top-actions>*{width:100%}}
+
+.importer-section{background:#101b2d;border:1px solid #385071;border-radius:10px;padding:16px;margin-top:18px}
+.importer-section h3{margin-top:0}
+.importer-actions{margin:12px 0}
+.bref-results{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+.bref-result{display:block;width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer;font:inherit}
+.bref-result:last-child{border-bottom:0}
+.bref-result:hover,.bref-result.selected{background:#1c3557}
+.bref-result.selected{box-shadow:inset 3px 0 #60a5fa}
+.bref-result-name,.bref-result-meta{display:block}
+.bref-result-name{font-weight:700}
+.bref-result-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.bref-preview{border:1px solid #385071;border-radius:9px;padding:14px;margin-top:14px;background:#0d1727}
+.bref-preview h4{margin:0 0 5px;font-size:16px}
+.bref-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.bref-stat{background:#17263c;border:1px solid #2d405b;border-radius:7px;padding:8px}
+.bref-stat span{display:block;color:var(--muted);font-size:11px}
+.bref-stat strong{font-size:15px}
+.error-text{color:#ff9b9b}
+@media(max-width:520px){.bref-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
