@@ -24,7 +24,7 @@
   <main class="shell">
     <section class="notice">
       <strong>Important:</strong> Team assignments are kept separately from the 86-column player CSV.
-      This version does not alter the ROM or automatically scrape RealGM/NBA2KRating pages.
+      Basketball-Reference season totals are imported through the optional Cloudflare Worker. This tool does not alter the ROM.
     </section>
 
     <section class="status-grid">
@@ -128,6 +128,41 @@
               <h3>Season statistics</h3>
               <div id="statsFields" class="field-grid"></div>
             </div>
+            <div class="form-section importer-section">
+              <h3>Replace player using Basketball-Reference</h3>
+              <p class="muted small">Choose a season, find the incoming player, review the statistics, then replace this CSV record. Team assignment, jersey, physical fields, and NBA Live abilities remain unchanged.</p>
+              <div class="field-grid importer-settings">
+                <div>
+                  <label for="brefSeason">NBA season</label>
+                  <select id="brefSeason"></select>
+                </div>
+                <div class="wide">
+                  <label for="brefWorkerUrl">Data service URL (Cloudflare Worker)</label>
+                  <input id="brefWorkerUrl" type="url" placeholder="https://your-worker.your-subdomain.workers.dev">
+                </div>
+                <div class="wide">
+                  <label for="brefSearch">Search Basketball-Reference players</label>
+                  <input id="brefSearch" type="search" placeholder="Enter a player name, e.g. Michael Jordan" autocomplete="off">
+                </div>
+              </div>
+              <div class="button-row importer-actions">
+                <button type="button" id="brefLoadSeason" class="button">Load season player list</button>
+                <button type="button" id="brefClearSelection" class="button quiet">Clear selection</button>
+              </div>
+              <p id="brefStatus" class="small muted" role="status">Select a player record, enter your Worker URL, choose a season, and load the season list.</p>
+              <div id="brefResults" class="bref-results empty-state">No Basketball-Reference player list loaded.</div>
+              <div id="brefPreview" class="bref-preview" hidden>
+                <h4>Incoming player preview</h4>
+                <p id="brefSelectedSummary" class="muted small"></p>
+                <div class="field-grid">
+                  <div><label for="brefFirstName">First name</label><input id="brefFirstName"></div>
+                  <div><label for="brefLastName">Last name</label><input id="brefLastName"></div>
+                </div>
+                <div id="brefStatPreview" class="bref-stat-grid"></div>
+                <button type="button" id="brefApply" class="button primary full">Replace selected player & import season totals</button>
+                <p class="small muted">Only name and available season-stat fields are replaced. Blank source statistics are left unchanged and identified in the preview.</p>
+              </div>
+            </div>
             <div class="form-section">
               <h3>Research sources</h3>
               <div class="field-grid">
@@ -138,7 +173,7 @@
                 <button type="button" id="openRealgm" class="button">Open RealGM page</button>
                 <button type="button" id="openRating" class="button">Open NBA2KRating page</button>
               </div>
-              <p class="small muted">These URLs are saved in this browser's project data, not in the original CSV. Open the pages and enter verified values above. Automatic extraction is not enabled in this version.</p>
+              <p class="small muted">These are legacy research links. The new Basketball-Reference importer above is the primary statistics workflow.</p>
             </div>
             <div class="save-bar">
               <span id="saveMessage" class="muted small">Changes are held in this browser until exported.</span>
@@ -157,8 +192,9 @@
           <li>Load <code>NBALIVE96OGROS.CSV</code>.</li>
           <li>Open Team Manager and select a historical team.</li>
           <li>Assign existing CSV player records to teams. The initial team mapping is intentionally blank because the CSV itself does not identify team membership.</li>
-          <li>Select a player and enter the modern player's name, RealGM URL, NBA2KRating URL, abilities, and statistical totals.</li>
-          <li>Save changes. Repeat player-by-player or team-by-team.</li>
+          <li>Select the outgoing player record in Player Manager.</li>
+          <li>Use Basketball-Reference Importer to select a season, search for the incoming player, review the preview, and replace the selected record.</li>
+          <li>Save changes and export the updated CSV.</li>
           <li>Export the updated CSV and separately download the team assignments JSON.</li>
         </ol>
         <h3>Data safety</h3>
@@ -171,7 +207,9 @@
         </ul>
         <h3>Important limitations</h3>
         <ul>
-          <li>RealGM and NBA2KRating pages may block direct browser extraction. This version stores URLs and supports manual-assisted entry.</li>
+          <li>Basketball-Reference data retrieval requires the separately deployed Cloudflare Worker included with this project. The worker fetches the season totals table; the browser performs the search, preview, and CSV mapping.</li>
+          <li>Games Started (GS) is imported into the existing Starts column when Basketball-Reference provides a value. If the source value is blank for an older season, the existing Starts value is preserved.</li>
+          <li>For players traded during a season, the importer prefers the combined TOT row rather than a single-team stint.</li>
           <li>Position, height, weight, school, and skin-tone values are preserved as raw CSV values. Their encoding has not been fully decoded.</li>
           <li>This tool does not compile a Genesis ROM or modify ROM roster pointer tables.</li>
           <li>Do not assume the exported CSV alone changes team membership in the ROM editor. The separate team mapping will need to be reconciled with the ROM editor's roster assignment mechanism.</li>
